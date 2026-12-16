@@ -1,0 +1,19 @@
+{
+  "name": "controle-fiscal-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Controle Fiscal Engenharia: lê fotos e PDFs de notas e cupons fiscais e gera o Demonstrativo de despesas em Excel.",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "test": "node --test tests/*.test.js",
+    "modelo": "node scripts/extrair-modelo.mjs"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.16.0",
+    "esbuild": "0.25.0",
+    "exceljs": "4.4.0",
+    "jsqr": "1.4.0",
+    "jszip": "3.10.2",
+    "pdfjs-dist": "3.11.174"
+  }
+}

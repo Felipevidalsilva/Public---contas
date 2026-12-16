@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle Fiscal - FV</title>
+<meta name="claude:search" content="Controle Fiscal (com as iniciais de quem usa, ex.: Controle Fiscal - FV), com a identidade da TechPrime Engenharia: aplicação web para lançar despesas a partir de fotos e PDFs de notas fiscais, cupons e comprovantes bancários. Entrada com usuário e senha. O usuário arrasta os arquivos, a leitura automática preenche a data de emissão e o valor, e ele só informa a observação (pagamento, depósito ou outros). Competências de dezembro de 2026 a dezembro de 2027, fechamento de relatórios numerados (vários no mesmo mês) e exportação do Demonstrativo de despesas em Excel e do pacote de evidências para a sede. Parecido com um app de prestação de contas ou de reembolso de despesas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f2,#12131c);--card:light-dark(#fff,#1b1d2a);--ink:light-dark(#1d1f2e,#ecebf3);--mute:light-dark(#5d6072,#a5a7ba);
+--line:light-dark(#dcdbe3,#30334a);--navy:#363862;--navy2:light-dark(#363862,#26284a);--or:#f37a46;--or-ink:light-dark(#b8481a,#ff9a6e);
+--ok:light-dark(#1f7a4d,#5fd39a);--warn:light-dark(#9a5b00,#ffc266);--bad:light-dark(#b3261e,#ff8a80);--soft:light-dark(#efeef4,#23263a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--soft);font-weight:600}
+button.pri{background:var(--or);color:#1b1206}button.nav{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+input,select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 10px;min-height:44px;font-size:16px;width:100%}
+header{background:var(--navy2);color:#fff}
+.marca{background:#fff;color:#363862;color-scheme:light;border-bottom:4px solid var(--or)}
+.id{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.logo{height:44px;width:auto;display:block}
+.id .sep{width:2px;align-self:stretch;background:#e2e2ea}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:18px}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:800;font-stretch:112%}
+h1 span{color:var(--or)}
+.sub{color:#5d6072;margin:4px 0 0;font-size:15px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.acts label{display:flex;gap:8px;align-items:center;color:#5d6072;font-size:14px}
+.acts select{width:auto;background:#fff;border-color:#c9cad9;color:#363862;color-scheme:light}
+.tabh .acts select{background:var(--card);color:var(--ink);border-color:var(--line);color-scheme:inherit;max-width:100%}
+.relinfo{margin:0;padding:8px 16px;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}.relinfo:empty{display:none}
+.login{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}
+.login form{background:var(--card);border:1px solid var(--line);border-top:6px solid var(--or);border-radius:16px;padding:24px;width:min(400px,100%);display:grid;gap:12px}
+.login .logo{height:40px;justify-self:start;background:#fff;border-radius:6px;padding:4px}
+.login h2{margin:0;font-size:24px}.login h2 span{color:var(--or)}
+.login label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.login .err{min-height:1.5em;margin:0}
+body.bloq{overflow:hidden}
+.tabh .acts label{color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:#ffffff22;border-top:1px solid #ffffff22}
+.kpi{background:var(--navy2);padding:14px 16px}
+.kpi b{display:block;font-size:clamp(22px,3vw,32px);font-weight:800;font-stretch:112%;line-height:1.1}
+.kpi small{color:#c9cae0;font-size:13px}
+.kpi.total b{color:var(--or)}
+main{padding-block:20px 60px;display:grid;gap:20px}
+[hidden]{display:none!important}
+.drop{border:2px dashed var(--or);border-radius:16px;background:var(--card);padding:28px 18px;text-align:center;display:grid;gap:8px;place-items:center;min-height:190px;transition:background .15s}
+.drop.on{background:light-dark(#fff1ea,#2c2230)}
+.drop svg{width:64px;height:64px}
+.drop strong{font-size:20px}
+.drop p{margin:0;color:var(--mute);max-width:56ch}
+.banner{border-radius:12px;padding:12px 14px;background:light-dark(#fff4dc,#2d2716);color:var(--warn);font-size:15px}
+.banner.info{background:var(--soft);color:var(--ink)}
+.banner[hidden]{display:none}
+.fila{display:grid;gap:12px}
+.doc{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--or);border-radius:14px;padding:14px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px}
+.doc.pronto{border-left-color:var(--ok)}.doc.erro{border-left-color:var(--bad)}
+.thumb{width:96px;height:128px;border-radius:8px;background:var(--soft);object-fit:cover;display:grid;place-items:center;color:var(--mute);font-weight:700;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.st{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.st b{color:var(--ink)}
+.spin{width:16px;height:16px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--or);animation:r 0.8s linear infinite}
+@keyframes r{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 14px;margin:10px 0}
+.campo small{display:block;color:var(--mute);font-size:13px}
+.campo b{font-size:17px}
+.campo.falta b{color:var(--bad)}
+.lido{display:flex;flex-wrap:wrap;gap:8px 32px;margin:8px 0 2px}.lido .campo b{font-size:clamp(22px,3vw,28px);font-weight:800;font-stretch:112%}
+.meta{margin:0 0 10px;color:var(--mute);font-size:14px}
+.rapidos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.chip.on{background:var(--or);color:#1b1206;border-style:solid}
+.desc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.chip{background:transparent;border:1px dashed var(--or);color:var(--or-ink);font-weight:600;padding:6px 10px;min-height:36px;font-size:14px}
+.aviso{color:var(--warn);font-size:14px;margin-top:6px}
+.err{color:var(--bad);font-size:14px}
+section.tab{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tabh{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.tabh h2{margin:0;font-size:20px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.d{white-space:normal;min-width:180px}
+td.v,th.v{text-align:right;font-variant-numeric:tabular-nums}
+td.falta{color:var(--bad);font-weight:700}
+tfoot td{font-weight:800;font-size:17px;border-bottom:0}
+tr.lin{cursor:pointer}.consulta tr.lin{cursor:default}tr.lin:hover td{background:var(--soft)}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--soft)}
+.tag.nf{background:light-dark(#e6e8f7,#2b2f55);color:light-dark(#363862,#c7cbff)}
+.tag.cp{background:light-dark(#fde9df,#3b2620);color:var(--or-ink)}
+a{color:var(--or-ink)}
+.vazio{padding:28px 16px;color:var(--mute);text-align:center}
+dialog{border:0;border-radius:16px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h3{margin:0;font-size:22px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.g2 label,.f label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.rod{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.rod .esq{margin-right:auto}
+button.del{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;max-width:calc(100% - 32px);z-index:30}
+.toast[hidden]{display:none}
+.nota{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.id .sep{display:none}.logo{height:36px}.doc{grid-template-columns:64px minmax(0,1fr)}.thumb{width:64px;height:86px}.desc{grid-template-columns:1fr}
+table{font-size:13px}.kpis{grid-template-columns:1fr 1fr}.kpi.total{grid-column:1/-1}.campos{grid-template-columns:1fr 1fr}.stack tfoot td{padding:12px}.stack tfoot td:empty{display:none}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;color:var(--mute)}.stack td:empty{display:none}.stack tfoot tr{display:block}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack tbody td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="marca"><div class="wrap top">
+    <div class="id">
+      <img class="logo" src="assets/logo-techprime.png" alt="TechPrime Engenharia">
+      <span class="sep" aria-hidden="true"></span>
+      <div>
+      <h1>Controle Fiscal <span id="sigla"></span></h1>
+      <p class="sub">Notas, cupons e comprovantes lidos automaticamente · Demonstrativo de despesas</p>
+      </div>
+    </div>
+    <div class="acts">
+      <label>Competência <select id="comp"></select></label>
+      <button class="nav" id="bConfig" type="button">Configurações</button>
+      <button class="nav" id="bExport" type="button">Gerar Excel</button>
+      <button class="pri" id="bZip" type="button">Pacote para a sede</button>
+      <button class="nav" id="bSair" type="button" hidden>Sair</button>
+    </div>
+  </div></div>
+  <div class="kpis wrap" style="padding:0">
+    <div class="kpi total"><b id="kTotal">R$ 0,00</b><small>Total de despesas</small></div>
+    <div class="kpi"><b id="kDocs">0</b><small>Lançamentos</small></div>
+    <div class="kpi"><b id="kCup">0</b><small>Cupons e comprovantes</small></div>
+    <div class="kpi"><b id="kNf">0</b><small>Notas fiscais</small></div>
+    <div class="kpi"><b id="kPend">0</b><small>Com dado faltando</small></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="banner info" id="consultaTxt" hidden>Modo consulta: você pode ver os lançamentos e abrir os documentos. Somente o responsável pode incluir, alterar ou excluir.</p>
+  <p class="banner" id="aviso" hidden></p>
+
+  <label class="drop" id="drop" for="arq">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="6" width="36" height="52" rx="3" fill="none" stroke="#f37a46" stroke-width="3"/><path d="M14 52l4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4" fill="none" stroke="#f37a46" stroke-width="3"/><path d="M21 18h22M21 26h22M21 34h14" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="46" cy="44" r="10" fill="#f37a46"/><path d="M46 39v10M41 44h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+    <strong>Arraste fotos ou PDFs de notas, cupons e comprovantes</strong>
+    <p>Ou toque aqui para escolher. No celular você pode tirar a foto na hora. A data de emissão e o valor são lidos do documento; você só informa a observação: pagamento, depósito ou outros.</p>
+    <input type="file" id="arq" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden>
+  </label>
+
+  <div class="fila" id="fila" aria-live="polite"></div>
+
+  <section class="tab">
+    <div class="tabh">
+      <h2 id="tTit">Lançamentos</h2>
+      <div class="acts">
+        <label>Relatório <select id="vista" aria-label="Relatório"></select></label>
+        <button id="bRenum" type="button">Renumerar cupons</button>
+        <button id="bReabrir" type="button" hidden>Reabrir relatório</button>
+        <button class="pri" id="bFechar" type="button" hidden>Fechar relatório</button>
+      </div>
+    </div>
+    <p class="relinfo" id="relInfo"></p>
+    <div class="scroll">
+      <table class="stack" id="tab">
+        <thead><tr><th>Emissão</th><th>Tipo</th><th>Nº doc.</th><th>Observação</th><th class="v">Valor</th><th>Lançado em</th><th>Arquivo</th></tr></thead>
+        <tbody id="corpo"></tbody>
+        <tfoot><tr><td colspan="4">Total de despesas</td><td class="v" id="tTotal">R$ 0,00</td><td colspan="2"></td></tr></tfoot>
+      </table>
+    </div>
+    <p class="vazio" id="vazio">Nenhum lançamento nesta competência ainda.</p>
+  </section>
+  <p class="nota" id="modoTxt"></p>
+</main>
+
+<dialog id="dCfg">
+  <form method="dialog" id="fCfg">
+    <h3>Configurações do demonstrativo</h3>
+    <div class="g2">
+      <label>Nº do próximo relatório<input name="numero" placeholder="014/2026"></label>
+      <label>Local<input name="local" placeholder="Obra - cidade/UF"></label>
+      <label>Centro de custo<input name="centro_custo" placeholder="17"></label>
+      <label>Saldo disponível (R$)<input name="saldo" inputmode="decimal" placeholder="0,00"></label>
+      <label>Pix<input name="pix" placeholder="Pix: CPF"></label>
+      <label>Favorecido<input name="favorecido"></label>
+      <label>Banco / tipo<input name="banco"></label>
+      <label>CPF<input name="cpf" inputmode="numeric"></label>
+      <label>Solicitante<input name="solicitante"></label>
+      <label>Aprovação<input name="aprovacao"></label>
+    </div>
+    <div class="f" id="cfgChave" hidden>
+      <label>Chave da API da Anthropic (fica salva só neste navegador)<input name="apikey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <p class="nota">Necessária apenas na versão publicada no GitHub Pages. Crie a chave em platform.claude.com e defina um limite de gastos.</p>
+    </div>
+    <div class="rod">
+      <button type="button" class="esq" id="bSenha">Trocar senha</button>
+      <button type="button" class="esq" id="bBackup">Baixar backup (JSON)</button>
+      <label class="esq" id="lRest" style="display:inline-grid"><span class="nota">Restaurar backup</span><input type="file" id="fRest" accept="application/json"></label>
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button class="pri" value="ok">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dEd">
+  <form method="dialog" id="fEd">
+    <h3>Editar lançamento</h3>
+    <div class="g2">
+      <label>Data de emissão<input name="data_aquisicao" type="date"></label>
+      <label>Tipo<select name="tipo"><option value="CUPOM">Cupom</option><option value="NF">Nota fiscal</option><option value="COMPROVANTE">Comprovante (Pix, depósito, transferência)</option></select></label>
+      <label>Nº do documento<input name="numero"></label>
+      <label>Valor (R$)<input name="valor" inputmode="decimal"></label>
+      <label style="grid-column:1/-1">Observação (descrição no Excel)<input name="descricao"></label>
+      <label>Fornecedor<input name="fornecedor"></label>
+      <label>CNPJ<input name="cnpj"></label>
+    </div>
+    <p class="nota" id="edInfo"></p>
+    <div class="rod">
+      <button type="button" class="del esq" id="bDel">Excluir</button>
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button class="pri" value="ok">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dFech">
+  <form method="dialog" id="fFech">
+    <h3>Fechar relatório</h3>
+    <p id="fechResumo" style="margin:0"></p>
+    <p class="aviso" id="fechPend" hidden></p>
+    <div class="g2">
+      <label>Nº do relatório<input name="numero" placeholder="014/2026"></label>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="baixar" checked style="width:auto;min-height:0"> Baixar agora o pacote para a sede (planilha + documentos)</label>
+    <p class="nota">Os lançamentos em aberto passam a fazer parte deste relatório e ficam travados. O que você lançar depois entra no próximo relatório, mesmo que seja do mesmo mês. Você pode fechar quantas vezes precisar.</p>
+    <div class="rod">
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button class="pri" value="ok">Fechar relatório</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dSenha">
+  <form method="dialog" id="fSenha">
+    <h3>Trocar senha</h3>
+    <div class="g2">
+      <label style="grid-column:1/-1">Senha atual<input name="atual" type="password" autocomplete="current-password" required></label>
+      <label>Nova senha<input name="nova" type="password" autocomplete="new-password" required></label>
+      <label>Repita a nova senha<input name="nova2" type="password" autocomplete="new-password" required></label>
+    </div>
+    <p class="nota">Mínimo de 8 caracteres, com letras e números. A senha não é guardada: o aplicativo guarda só uma impressão (hash) dela.</p>
+    <p class="err" id="sMsg" role="alert"></p>
+    <div class="rod">
+      <button value="cancel" formnovalidate>Cancelar</button>
+      <button class="pri" value="ok">Trocar senha</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="login" id="login" hidden>
+  <form id="fLogin" autocomplete="on">
+    <img class="logo" src="assets/logo-techprime.png" alt="TechPrime Engenharia">
+    <h2>Controle Fiscal</h2>
+    <h3 id="lTit" style="margin:0">Entrar</h3>
+    <p class="nota" id="lDica" style="margin:0"></p>
+    <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="words" required></label>
+    <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+    <label id="lConf" hidden>Repita a senha<input name="senha2" type="password" autocomplete="new-password"></label>
+    <p class="err" id="lMsg" role="alert"></p>
+    <button class="pri" id="lBtn">Entrar</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="vendor/exceljs.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="src/modelo.js"></script>
+<script src="src/demonstrativo.js"></script>
+<script src="src/fiscal.js"></script>
+<script src="src/pacote.js"></script>
+<script src="src/acesso.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
