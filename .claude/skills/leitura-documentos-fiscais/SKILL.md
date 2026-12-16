@@ -48,6 +48,17 @@ o mês da chave, grava um aviso em `observacao` em vez de trocar a data.
   NF: número da própria nota.
 - `duplicado` considera a mesma chave de acesso, ou o mesmo valor e data com o mesmo CNPJ ou número.
 
+## Leitura gratuita (sem chave)
+
+Sem chave da API, `leitorAuto` (em `src/app.js`) usa `leitorLocal`:
+QR code primeiro; se faltar data ou valor, o texto do PDF ou o OCR da foto
+(Tesseract.js em `vendor/tesseract/`, idioma `por`, roda no navegador) vai para
+`Fiscal.lerTexto`. Ele procura rótulos (VALOR A PAGAR, VALOR TOTAL DA NOTA, VALOR TOTAL,
+TOTAL R$, Valor do Pix…), ignora troco, tributos e desconto, e devolve `null` no que não achar.
+Tudo que vem do texto fica marcado `conferir`: a data e o valor aparecem preenchidos, mas
+editáveis, com o aviso para conferir. Com chave, se a API falhar, cai na leitura gratuita.
+Novos rótulos: acrescente em `ROTULOS_VALOR` e um caso em `tests/leitura-gratuita.test.js`.
+
 ## Como testar
 
 ```bash

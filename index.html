@@ -194,8 +194,8 @@ table{font-size:13px}.kpis{grid-template-columns:1fr 1fr}.kpi.total{grid-column:
       <label>Aprovação<input name="aprovacao"></label>
     </div>
     <div class="f" id="cfgChave" hidden>
-      <label>Chave da API da Anthropic (fica salva só neste navegador)<input name="apikey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
-      <p class="nota">Necessária apenas na versão publicada no GitHub Pages. Crie a chave em platform.claude.com e defina um limite de gastos.</p>
+      <label>Chave da API da Anthropic, opcional (fica salva só neste navegador)<input name="apikey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <p class="nota">Sem chave, a leitura é gratuita (QR code, texto do PDF e da foto) e você confere a data e o valor. Com chave, a leitura usa o Claude e é mais precisa em fotos de cupom, mas é paga (cerca de US$ 0,05 por documento). Crie a chave em platform.claude.com e defina um limite de gastos.</p>
     </div>
     <div class="rod">
       <button type="button" class="esq" id="bSenha">Trocar senha</button>
@@ -282,6 +282,7 @@ table{font-size:13px}.kpis{grid-template-columns:1fr 1fr}.kpi.total{grid-column:
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="vendor/jszip.min.js"></script>
+<script src="vendor/tesseract/tesseract.min.js"></script>
 <script src="src/modelo.js"></script>
 <script src="src/demonstrativo.js"></script>
 <script src="src/fiscal.js"></script>

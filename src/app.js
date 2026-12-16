@@ -214,6 +214,81 @@ function leitorApi() {
   };
 }
 
+/* ---------------- Leitura gratuita (sem Claude, sem chave) ----------------
+   PDF: usa o texto do próprio arquivo. Foto: QR code primeiro; se faltar data ou
+   valor, lê o texto da foto com OCR (Tesseract) aqui no navegador, sem enviar nada.
+   O que vier do OCR ou do texto é marcado "conferir": o usuário confirma antes de salvar. */
+
+let ocr = null;
+function abrirOcr() {
+  if (!ocr) {
+    const url = p => new URL(p, location.href).href;
+    ocr = window.Tesseract.createWorker('por', 1, {
+      workerPath: url('vendor/tesseract/worker.min.js'),
+      corePath: url('vendor/tesseract/core'),
+      langPath: url('vendor/tesseract/lang'),
+      gzip: true,
+    }).catch(e => { ocr = null; throw e; });
+  }
+  return ocr;
+}
+
+// cinza, contraste e largura boa para o OCR (cupom fotografado costuma ter letra miúda)
+async function imagemOcr(blob) {
+  const bmp = await createImageBitmap(blob);
+  const esc = Math.min(2600 / Math.max(bmp.width, bmp.height), Math.max(1, 1700 / bmp.width));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * esc); c.height = Math.round(bmp.height * esc);
+  const ctx = c.getContext('2d');
+  ctx.filter = 'grayscale(1) contrast(1.5)';
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+
+function leitorLocal() {
+  return {
+    gratuito: true,
+    maxImgs: 1,
+    async ler(prep) {
+      const qr = prep.qr || {};
+      if (qr.data && qr.valor) return { legivel: true };      // o QR já trouxe tudo
+      let texto = prep.texto || '';
+      if (texto.replace(/\s/g, '').length < 40 && prep.imagens && prep.imagens[0]) {
+        if (!window.Tesseract) throw { code: 'sem_ocr' };
+        const w = await abrirOcr();
+        const r = await w.recognize(await imagemOcr(prep.imagens[0]));
+        texto = r.data.text || '';
+      }
+      const l = F.lerTexto(texto);
+      if (!l.legivel) l.observacao = 'Não consegui ler este documento: preencha a data e o valor.';
+      return l;
+    },
+  };
+}
+
+const motivoApi = e => e.status === 401 ? 'chave inválida' : e.status === 402 || /credit|billing/i.test(e.message || '') ? 'sem crédito na conta' :
+  e.status === 429 ? 'limite de uso' : String(e.message || e.code || 'erro').slice(0, 80);
+
+// com chave da API: leitura completa; sem chave (ou se a API falhar): leitura gratuita
+function leitorAuto() {
+  const api = leitorApi(), gratis = leitorLocal();
+  const temChave = () => { try { return !!(localStorage.getItem('cf.apikey') || '').trim(); } catch (e) { return false; } };
+  return {
+    get gratuito() { return !temChave(); },
+    get maxImgs() { return temChave() ? api.maxImgs : gratis.maxImgs; },
+    async ler(prep, file) {
+      if (!temChave()) return gratis.ler(prep, file);
+      try { return await api.ler(prep, file); }
+      catch (e) {
+        const l = await gratis.ler(prep, file);
+        l.gratuito = true;
+        l.observacao = [l.observacao, 'A leitura pela API falhou (' + motivoApi(e) + '); usei a leitura gratuita.'].filter(Boolean).join(' ');
+        return l;
+      }
+    },
+  };
+}
+
 /* ---------------- Fila de documentos ---------------- */
 
 const fila = [];
@@ -223,6 +298,7 @@ const CODIGOS = {
   image_rejected: 'A imagem não pôde ser enviada (formato ou tamanho). Tente outra foto.',
   invalid_json: 'A leitura veio incompleta. Use "Ler de novo".',
   sem_chave: 'Informe a chave da API em Configurações.',
+  sem_ocr: 'O leitor gratuito não carregou. Recarregue a página.',
 };
 
 function adicionarArquivos(files) {
@@ -247,8 +323,12 @@ async function processar() {
       item.prep = item.prep || (pdf ? await prepararPdf(item.file, maxImgs) : await prepararImagem(item.file, maxImgs));
       desenharItem(item);
       let leitura = null;
+      const gratis = !!(leitor && leitor.gratuito);
       if (leitor) leitura = await leitor.ler(item.prep, item.file);
       item.dados = F.consolidar(leitura, item.prep.qr);
+      // leitura gratuita (texto/OCR) pode errar: a data e o valor vêm preenchidos, mas para conferir
+      const qr = item.prep.qr || {};
+      if (gratis || (leitura && leitura.gratuito)) item.dados.conferir = { data: !qr.data && !!item.dados.data_aquisicao, valor: !qr.valor && item.dados.valor != null };
       if (!leitor) item.dados.observacao = 'Leitura automática indisponível: preencha os campos.';
       item.dup = F.duplicado(lancs, item.dados);
       item.estado = 'pronto';
@@ -299,14 +379,16 @@ function desenharItem(item) {
     const num = d.tipo === 'NF' ? (d.numero_nf || 'nº não lido') : 'nº ' + F.proximoNumero(lancs, comp, d.tipo);
     corpo.append(el('div', { class: 'st' }, nome));
     // o que foi lido do documento: data de emissão e valor em destaque
-    corpo.append(el('div', { class: 'lido' },
+    const conf = d.conferir || {};
+    if (!(conf.data && conf.valor)) corpo.append(el('div', { class: 'lido' },
       campo('Data de emissão', d.data_aquisicao ? fmtData(d.data_aquisicao) : 'não lida', !d.data_aquisicao),
       campo('Valor', d.valor != null ? brl(d.valor) : 'não lido', d.valor == null)));
+    if (conf.data || conf.valor) corpo.append(el('p', { class: 'aviso' }, 'Leitura gratuita: confira a data e o valor com o documento e corrija se precisar.'));
     corpo.append(el('p', { class: 'meta' }, [nomeTipo + ' ' + num, d.modelo && d.modelo !== nomeTipo ? d.modelo : '', d.fornecedor].filter(Boolean).join(' · ')));
     // só pede o que a leitura não conseguiu
     const extra = el('div', { class: 'g2' });
-    if (!d.data_aquisicao) extra.append(el('label', {}, 'Data de emissão', el('input', { type: 'date', name: 'data', on: { change: e => { d.data_aquisicao = e.target.value || null; } } })));
-    if (d.valor == null) extra.append(el('label', {}, 'Valor (R$)', el('input', { name: 'valor', inputmode: 'decimal', on: { change: e => { d.valor = F.numero(e.target.value); } } })));
+    if (!d.data_aquisicao || conf.data) extra.append(el('label', {}, 'Data de emissão', el('input', { type: 'date', name: 'data', value: d.data_aquisicao || undefined, on: { change: e => { d.data_aquisicao = e.target.value || null; } } })));
+    if (d.valor == null || conf.valor) extra.append(el('label', {}, 'Valor (R$)', el('input', { name: 'valor', inputmode: 'decimal', value: d.valor != null ? String(d.valor.toFixed(2)).replace('.', ',') : undefined, on: { change: e => { d.valor = F.numero(e.target.value); } } })));
     if (d.tipo === 'NF' && !d.numero_nf) extra.append(el('label', {}, 'Nº da nota', el('input', { name: 'nnf', on: { change: e => { d.numero_nf = e.target.value.trim() || null; } } })));
     if (extra.childElementCount) corpo.append(extra);
     // único campo do usuário: a observação (pagamento, depósito ou outros)
@@ -772,10 +854,8 @@ async function iniciar() {
     if (!consulta) $('#modoTxt').textContent = 'Modo Claude: a leitura usa o Claude da sua conta e os lançamentos ficam guardados neste aplicativo.';
     if (!leitor) aviso('Esta visualização não envia imagens ao Claude. Abra o aplicativo pelo claude.ai para a leitura automática.');
   } else if (!noClaude) {
-    leitor = leitorApi(); modoApi = true;
-    $('#modoTxt').textContent = 'Modo navegador: a leitura usa a API da Anthropic com a sua chave; os lançamentos e arquivos ficam salvos neste navegador. Baixe um backup de vez em quando.';
-    let temChave = false; try { temChave = !!localStorage.getItem('cf.apikey'); } catch (e) { /* ok */ }
-    if (!temChave) aviso('Para a leitura automática, informe a chave da API da Anthropic em Configurações.', true);
+    leitor = leitorAuto(); modoApi = true;
+    $('#modoTxt').textContent = 'Modo navegador: a leitura é gratuita e feita aqui no navegador (QR code, texto do PDF e da foto). Se quiser uma leitura mais precisa, informe uma chave da API da Anthropic em Configurações (opcional, paga). Os lançamentos e arquivos ficam salvos neste navegador: baixe um backup de vez em quando.';
   } else {
     aviso('Leitura automática indisponível nesta visualização: os campos lidos terão de ser preenchidos à mão.');
   }

@@ -221,7 +221,117 @@
     return String(Number(m[1]) + 1).padStart(Math.max(3, m[1].length), '0') + '/' + m[2];
   }
 
-  const api = { COMPETENCIAS, competenciaInicial, proximoRelatorio, lerChave, acharChave, lerQr, dvChave, ESQUEMA, instrucoes, consolidar, proximoNumero, proximoCupom: (l, c) => proximoNumero(l, c, 'CUPOM'), duplicado, numero, dataIso };
+
+  /* ---------- Leitura gratuita: extrai os dados do TEXTO do documento ----------
+     O texto vem do PDF (pdf.js) ou da foto (OCR com Tesseract, no navegador).
+     Nunca inventa: campo não encontrado volta null para o usuário preencher. */
+  const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const MESES_PT = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+
+  function datasNoTexto(t) {
+    const out = [];
+    const ok = (d, m, a, idx) => {
+      a = Number(a); if (a < 100) a += 2000;
+      d = Number(d); m = Number(m);
+      if (a < 2020 || a > 2040 || m < 1 || m > 12 || d < 1 || d > 31) return;
+      out.push({ iso: `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, idx });
+    };
+    let m; const r1 = /(?<!\d)(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})(?!\d)/g;
+    while ((m = r1.exec(t))) ok(m[1], m[2], m[3], m.index);
+    const r2 = /(?<!\d)(\d{1,2})\s*(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?\s*(?:de\s+)?(\d{4})(?!\d)/gi;
+    while ((m = r2.exec(t))) ok(m[1], MESES_PT[m[2].toLowerCase()], m[3], m.index);
+    return out.sort((a, b) => a.idx - b.idx);
+  }
+
+  // valores em reais: 1.234,56 · 85,40 · 85.40 (OCR às vezes troca a vírgula por ponto)
+  function valoresNoTexto(t) {
+    const out = []; let m;
+    const r = /(?<![\d.,\/])(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}|\d+\.\d{2})(?![.,\/]?\d)/g;
+    while ((m = r.exec(t))) { const v = numero(m[1].includes(',') ? m[1] : m[1].replace('.', ',')); if (v > 0) out.push({ v, idx: m.index }); }
+    return out;
+  }
+
+  function cnpjValido(c) {
+    c = String(c).replace(/\D/g, '');
+    if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
+    const dv = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += Number(c[i]) * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+    return dv(12) === Number(c[12]) && dv(13) === Number(c[13]);
+  }
+
+  // em ordem de confiança; a janela é o trecho logo depois do rótulo
+  const ROTULOS_VALOR = [
+    /VALOR\s+(?:TOTAL\s+)?A\s+PAGAR/g,
+    /VALOR\s+TOTAL\s+DA\s+NOTA/g,
+    /VALOR\s+(?:DO\s+|DA\s+)?(?:PIX|PAGAMENTO|PAGO|TRANSFERIDO|TRANSFERENCIA|DEPOSITADO|DEPOSITO|DOCUMENTO)/g,
+    /VALOR\s+TOTAL/g,
+    /TOTAL\s+(?:R\s?\$|GERAL|PAGO)/g,
+    /(?<![A-Z])TOTAL(?![A-Z])/g,
+    /(?<![A-Z])VALOR(?![A-Z])/g,
+  ];
+  const RUIDO_VALOR = /TROCO|TRIBUT|APROX|DESCONTO|ACRESCIMO|SUBTOTAL|ITENS|QTD|QUANT|SALDO|LIMITE|RECEBIDO|DINHEIRO|12\.741/;
+
+  function valorPorRotulo(T) {
+    for (const r of ROTULOS_VALOR) {
+      r.lastIndex = 0; let m;
+      while ((m = r.exec(T))) {
+        const antes = T.slice(Math.max(0, m.index - 25), m.index).split('\n').pop();   // só a mesma linha
+        if (RUIDO_VALOR.test(antes + m[0])) continue;
+        const janela = T.slice(m.index + m[0].length, m.index + m[0].length + 90);
+        const v = valoresNoTexto(janela)[0];
+        if (v && !RUIDO_VALOR.test(janela.slice(0, v.idx))) return v.v;
+      }
+    }
+    return null;
+  }
+
+  function dataPorRotulo(T, datas) {
+    const r = /EMISSAO|DATA\s+(?:DA\s+|DO\s+)?(?:TRANSA|OPERA|PAGAMENTO|DEPOSITO|TRANSFERENCIA|EFETIVA)|REALIZAD[OA]\s+EM|EFETUAD[OA]\s+EM|(?<![A-Z])DATA(?![A-Z])/g;
+    let m;
+    while ((m = r.exec(T))) {
+      const d = datas.find(x => x.idx >= m.index && x.idx - m.index < 90);
+      if (d) return d.iso;
+    }
+    return datas.length ? datas[0].iso : null;
+  }
+
+  function lerTexto(texto) {
+    const bruto = String(texto || '');
+    const T = semAcento(bruto).toUpperCase();
+    const r = { legivel: false, tipo: 'CUPOM', modelo: '', data_aquisicao: null, valor_total: null, numero_nf: null,
+      fornecedor: null, cnpj: null, chave_acesso: null, sugestao_descricao: '', observacao: '' };
+    if (T.replace(/\s/g, '').length < 15) return r;
+    // tipo de documento
+    if (/\bPIX\b|COMPROVANTE|TRANSFERENCIA|DEPOSITO|\bTED\b|\bDOC\b|PAGAMENTO EFETUADO|BOLETO/.test(T) && !/DANFE|NFC-?E|CUPOM|SAT\b|CF-?E/.test(T)) {
+      r.tipo = 'COMPROVANTE'; r.modelo = /\bPIX\b/.test(T) ? 'Comprovante Pix' : /DEPOSITO/.test(T) ? 'Comprovante de depósito' : 'Comprovante';
+    } else if (/DANFE|NOTA FISCAL ELETRONICA|NF-?E\b(?!.*NFC)|NFS-?E|NOTA FISCAL DE SERVICO/.test(T) && !/NFC-?E|CONSUMIDOR/.test(T)) {
+      r.tipo = 'NF'; r.modelo = /NFS-?E|SERVICO/.test(T) ? 'NFS-e' : 'NF-e';
+    } else {
+      r.modelo = /NFC-?E|CONSUMIDOR/.test(T) ? 'NFC-e' : /SAT\b|CF-?E/.test(T) ? 'CF-e SAT' : 'Cupom';
+    }
+    // valor: rótulo conhecido; numa NF sem rótulo legível, o maior valor costuma ser o total
+    r.valor_total = valorPorRotulo(T);
+    if (r.valor_total == null && r.tipo === 'NF') { const vs = valoresNoTexto(T); if (vs.length) r.valor_total = Math.max(...vs.map(x => x.v)); }
+    r.data_aquisicao = dataPorRotulo(T, datasNoTexto(T));
+    // CNPJ do emitente: o primeiro válido
+    const cs = T.match(/\d{2}\s?\.?\s?\d{3}\s?\.?\s?\d{3}\s?\/?\s?\d{4}\s?-?\s?\d{2}/g) || [];
+    const c = cs.map(x => x.replace(/\D/g, '')).find(cnpjValido);
+    if (c) r.cnpj = c;
+    // número da NF ("Nº 000.098.765")
+    if (r.tipo === 'NF') {
+      const n = T.match(/N[O0º°]?\s*[º°.:]\s*(\d{3}\.\d{3}\.\d{3}|\d{1,9})(?!\d)/) || T.match(/NUMERO\s*:?\s*(\d{1,9})(?!\d)/);
+      if (n) r.numero_nf = n[1].replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    }
+    const k = acharChave(bruto); if (k) r.chave_acesso = k.chave;
+    // fornecedor: em comprovante, o favorecido; em cupom, a primeira linha com nome
+    const linhas = bruto.split(/\n/).map(x => x.trim()).filter(Boolean);
+    const fav = bruto.match(/(?:Para|Destino|Favorecido|Recebedor|Destinat[aá]rio)\s*:?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú .&'-]{3,60})/i);
+    if (r.tipo === 'COMPROVANTE' && fav) r.fornecedor = fav[1].trim();
+    else if (linhas.length > 1) { const l = linhas.find(x => /[A-Za-z]{4,}/.test(x) && !/DANFE|DOCUMENTO|CUPOM|NOTA|COMPROVANTE/i.test(x)); if (l) r.fornecedor = l.slice(0, 60); }
+    r.legivel = !!(r.valor_total || r.data_aquisicao || r.cnpj || r.chave_acesso);
+    return r;
+  }
+
+  const api = { lerTexto, datasNoTexto, valoresNoTexto, cnpjValido, COMPETENCIAS, competenciaInicial, proximoRelatorio, lerChave, acharChave, lerQr, dvChave, ESQUEMA, instrucoes, consolidar, proximoNumero, proximoCupom: (l, c) => proximoNumero(l, c, 'CUPOM'), duplicado, numero, dataIso };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fiscal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

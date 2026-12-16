@@ -10,10 +10,12 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.16.0",
+    "@tesseract.js-data/por": "1.0.0",
     "esbuild": "0.25.0",
     "exceljs": "4.4.0",
     "jsqr": "1.4.0",
     "jszip": "3.10.2",
-    "pdfjs-dist": "3.11.174"
+    "pdfjs-dist": "3.11.174",
+    "tesseract.js": "7.0.0"
   }
 }
