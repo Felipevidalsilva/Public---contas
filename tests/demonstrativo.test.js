@@ -34,3 +34,12 @@ test('mais de 30 lançamentos insere linhas e move o rodapé', async () => {
   assert.equal(ws.getCell('E40').value.formula, 'SUM(E6:E39)');
   assert.equal(ws.getCell('B45').value, 'Fulano');
 });
+
+test('créditos do autor no fim da planilha e no rodapé impresso', async () => {
+  const ws = await gerar(3);
+  assert.equal(ws.getCell('A56').value, 'Created by Fevisi © 2026');
+  assert.equal(ws.getCell('A57').value, 'Developed by Fevisi · All rights reserved');
+  assert.ok(ws.headerFooter.oddFooter.includes('Created by Fevisi © 2026'));
+  const ws2 = await gerar(34);
+  assert.equal(ws2.getCell('A60').value, 'Created by Fevisi © 2026');
+});

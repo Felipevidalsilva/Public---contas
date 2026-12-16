@@ -10,9 +10,13 @@
     return new Date(Date.UTC(y, m - 1, d));
   }
 
+  // assinatura do autor: aparece na planilha (rodapé impresso e células finais) e nas propriedades do arquivo
+  const CREDITOS = ['Created by Fevisi © 2026', 'Developed by Fevisi · All rights reserved'];
+
   function montarModelo(ExcelJS, modelo) {
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'Controle Fiscal Engenharia';
+    wb.creator = 'Fevisi'; wb.lastModifiedBy = 'Fevisi';
+    wb.description = CREDITOS.join(' · ');
     const ws = wb.addWorksheet('Demonstrativo');
     const m = JSON.parse(JSON.stringify(modelo)); // cópia: o model é alterado pelo ExcelJS
     ws.model = Object.assign({}, ws.model, {
@@ -89,7 +93,17 @@
     // assinaturas
     [48, 53].forEach(r => pintar(ws.getCell('D' + (r + off)), { cor: COR.navy, negrito: true, alinh: { horizontal: 'center' },
       borda: { top: { style: 'thin', color: { argb: COR.navy } } } }));
-    ws.headerFooter = { oddFooter: '&L&8TechPrime Engenharia · Controle Fiscal' + (sigla ? ' - ' + sigla : '') + '&R&8Página &P de &N' };
+    ws.headerFooter = { oddFooter: '&L&8TechPrime Engenharia · Controle Fiscal' + (sigla ? ' - ' + sigla : '') +
+      '&C&7' + CREDITOS.join('\n') + '&R&8Página &P de &N' };
+    // créditos no fim da folha, discretos
+    CREDITOS.forEach((txt, i) => {
+      const r = 56 + off + i;
+      try { ws.mergeCells(`A${r}:F${r}`); } catch (e) { /* já mesclada */ }
+      const cel = ws.getCell('A' + r);
+      cel.value = txt;
+      cel.font = { name: 'Calibri', size: 8, italic: true, color: { argb: 'FF8A8CA3' } };
+      cel.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
   }
 
   async function preencherDemonstrativo(ExcelJS, modelo, dados) {
@@ -153,11 +167,11 @@
     ws.getCell(`D${48 + off}`).value = `Solicitante: ${dados.solicitante || ''}`;
     ws.getCell(`D${53 + off}`).value = `Aprovação: ${dados.aprovacao || ''}`;
     aplicarIdentidade(ws, ult, off, dados.sigla);
-    if (ws.pageSetup) { ws.pageSetup.printArea = `A1:F${54 + off}`; ws.pageSetup.fitToPage = true; ws.pageSetup.fitToWidth = 1; ws.pageSetup.fitToHeight = 0; }
+    if (ws.pageSetup) { ws.pageSetup.printArea = `A1:F${57 + off}`; ws.pageSetup.fitToPage = true; ws.pageSetup.fitToWidth = 1; ws.pageSetup.fitToHeight = 0; }
     wb.calcProperties = { fullCalcOnLoad: true };
     return wb.xlsx.writeBuffer();
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { preencherDemonstrativo };
-  else root.preencherDemonstrativo = preencherDemonstrativo;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { preencherDemonstrativo, CREDITOS };
+  else { root.preencherDemonstrativo = preencherDemonstrativo; root.CREDITOS = CREDITOS; }
 })(typeof window !== 'undefined' ? window : globalThis);

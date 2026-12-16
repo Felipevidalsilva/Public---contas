@@ -19,6 +19,7 @@ test('índice CSV escapa ponto e vírgula e marca documento sem arquivo', () => 
   assert.ok(csv.startsWith('﻿Linha;'));
   assert.ok(csv.includes('"Pagamento; limpeza"'));
   assert.ok(csv.includes('sem arquivo'));
+  assert.ok(csv.includes('Developed by Fevisi · All rights reserved'));
 });
 
 test('monta o zip com planilha, documentos numerados e índice', async () => {

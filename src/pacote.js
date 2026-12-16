@@ -30,6 +30,7 @@
       l.descricao || '', l.valor == null ? '' : Number(l.valor).toFixed(2).replace('.', ','), l.fornecedor || '',
       l.data_lancamento ? l.data_lancamento.split('-').reverse().join('/') : '', l.arquivo ? nomeDocumento(l, i + 1) : 'sem arquivo',
     ]));
+    linhas.push([], ['Created by Fevisi © 2026'], ['Developed by Fevisi · All rights reserved']);
     return '﻿' + linhas.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n';
   }
 
